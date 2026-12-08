@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://shotnine.github.io/tvblock/launcher" version="__VERSION__" viewmodes="maximized">
+    <tizen:application id="TVBlkLnch1.TVBlock" package="TVBlkLnch1" required_version="3.0"/>
+    <author href="https://github.com/shotnine/tvblock">shotnine</author>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <icon src="icon.png"/>
+    <name>TVBlock</name>
+    <description>Opens the TVBlock ad blocker inside TizenBrew.</description>
+    <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

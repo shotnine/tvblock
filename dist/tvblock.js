@@ -1,16 +1,16 @@
 /*
  * TVBlock: ad/popup blocker + remote-control cursor for TizenBrew.
- * Injected by TizenBrew into every page and frame at document start.
+ * Injected by TizenBrew into every page and frame as it is created (TizenTube-style).
  * Target: Samsung Tizen 6.0 (Chromium 76). Keep syntax at ES2018:
  * no optional chaining, no nullish coalescing, no class fields.
  */
 (function () {
   'use strict';
   if (window.__tvb) return;
-  window.__tvb = { version: "1.0.1" };
+  window.__tvb = { version: "1.0.2" };
 
   var HOME = "https://shotnine.github.io/tvblock/";
-  var LIST_URL = "https://cdn.jsdelivr.net/gh/shotnine/tvblock@v1.0.1/dist/domains.txt";
+  var LIST_URL = "https://cdn.jsdelivr.net/gh/shotnine/tvblock@v1.0.2/dist/domains.txt";
   var CORE = "doubleclick.net googlesyndication.com googleadservices.com popads.net popcash.net propellerads.com adsterra.com exoclick.com exosrv.com juicyads.com trafficjunky.net adcash.com hilltopads.net clickadu.com mgid.com taboola.com outbrain.com revcontent.com a-ads.com bidvertiser.com monetag.com adnxs.com criteo.com pubmatic.com rubiconproject.com amazon-adsystem.com adsrvr.org openx.net zedo.com tsyndicate.com highperformanceformat.com profitablecpmgate.com onclickads.net adskeeper.com adspyglass.com galaksion.com ad-maven.com richads.com evadav.com dtscout.com";
 
   var isTop = window === window.top;

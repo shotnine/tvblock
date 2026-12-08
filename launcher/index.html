@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>TVBlock</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101018; color: #eee; font: 30px/1.45 sans-serif; }
+  main { position: absolute; left: 50%; top: 50%; width: 1300px; transform: translate(-50%, -50%); }
+  h1 { font-size: 54px; margin: 0 0 20px; }
+  #msg { color: #c8c8d8; }
+  #msg b { color: #fff; }
+  .small { color: #8a8aa0; font-size: 24px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>TVBlock</h1>
+  <div id="msg">Opening TVBlock in TizenBrew&hellip;</div>
+  <div class="small" id="hint"></div>
+</main>
+<script>
+(function () {
+  // TizenBrew opens a module when another app launches it with this app-control data
+  // (the same call TizenTube uses). The module must already be added in TizenBrew.
+  var MODULE = { moduleName: 'shotnine/tvblock', moduleType: 'gh', args: '' };
+  var KNOWN_ID = 'xvvl3S1bvH.TizenBrewStandalone';
+  var msg = document.getElementById('msg');
+  var hint = document.getElementById('hint');
+
+  function show(html, small) {
+    msg.innerHTML = html;
+    hint.innerHTML = small || 'Press Back to exit.';
+  }
+  function exit() {
+    try { tizen.application.getCurrentApplication().exit(); } catch (e) {}
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.keyCode === 10009 || e.keyCode === 13) exit();
+  });
+
+  if (typeof tizen === 'undefined') {
+    show('This launcher only works on a Samsung TV.');
+    return;
+  }
+
+  function launch(appId) {
+    var data = new tizen.ApplicationControlData('module', [JSON.stringify(MODULE)]);
+    var control = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', null, null, null, [data]);
+    tizen.application.launchAppControl(control, appId, function () {
+      setTimeout(exit, 1500);
+    }, function (err) {
+      show('Couldn’t open TizenBrew (' + (err && err.name) + ').',
+        'Check that TizenBrew is installed, then try again. Press Back to exit.');
+    }, null);
+  }
+
+  function findTizenBrew(done) {
+    try {
+      tizen.application.getAppsInfo(function (apps) {
+        var found = null;
+        for (var i = 0; i < apps.length; i++) {
+          if (apps[i].id === KNOWN_ID) { found = KNOWN_ID; break; }
+          if (/\.TizenBrewStandalone$/.test(apps[i].id)) found = apps[i].id;
+        }
+        done(found);
+      }, function () { done(KNOWN_ID); });
+    } catch (e) { done(KNOWN_ID); }
+  }
+
+  show('Opening TVBlock in TizenBrew&hellip;',
+    'First time? In TizenBrew go to <b>Module Manager &rarr; Add GitHub module</b> and enter ' +
+    '<b>shotnine/tvblock</b>, or TizenBrew will say the module was not found.');
+
+  findTizenBrew(function (id) {
+    if (!id) {
+      show('<b>TizenBrew isn’t installed.</b>',
+        'TVBlock runs inside TizenBrew. Install TizenBrew first (Apps2Samsung lists it), ' +
+        'add the module <b>shotnine/tvblock</b>, then open this app again. Press Back to exit.');
+      return;
+    }
+    launch(id);
+  });
+})();
+</script>
+</body>
+</html>

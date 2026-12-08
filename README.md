@@ -2,7 +2,7 @@
 
 An ad and popup blocker with a remote-control cursor, for streaming and browsing on Samsung Tizen TVs through [TizenBrew](https://github.com/reisxd/TizenBrew).
 
-TizenBrew injects `dist/tvblock.js` into every page and every frame at document start. It:
+TizenBrew injects `dist/tvblock.js` into every page and every frame as it is created. It:
 
 - **Blocks popups and popunders.** `window.open` to another site returns a dummy window. New-tab links to other sites are blocked if they are invisible or cover the page, and otherwise open in the same tab.
 - **Removes click-jacking overlays,** the invisible layers over video players that turn your first click into an ad.
@@ -14,7 +14,12 @@ It is not uBlock Origin. A TV page script can't stop requests the way a browser 
 
 ## Install
 
-In TizenBrew: **Module Manager → Add GitHub module →** `shotnine/tvblock`, then launch **TVBlock**.
+TVBlock runs inside TizenBrew, so install TizenBrew first.
+
+1. In TizenBrew: **Module Manager → Add GitHub module →** `shotnine/tvblock`.
+2. Launch **TVBlock** from TizenBrew's home screen.
+
+**Optional home-screen icon:** download `TVBlock.wgt` from [Releases](https://github.com/shotnine/tvblock/releases) and install it with Apps2Samsung (or Tizen Studio). It's a small launcher that opens TizenBrew straight into TVBlock. Do step 1 first, or TizenBrew will say the module wasn't found.
 
 ## Remote
 
@@ -38,7 +43,7 @@ On the start page, arrows move between bookmarks, OK opens one, and holding OK d
 ## Build
 
 ```
-node scripts/build.js          # downloads lists, writes dist/ and docs/tvblock.js
+node scripts/build.js          # downloads lists, writes dist/, docs/tvblock.js and .build/TVBlock.wgt
 NODE_PATH=<dir with playwright>/node_modules node test/run.js
 ```
 

@@ -1,6 +1,6 @@
 /*
  * TVBlock: ad/popup blocker + remote-control cursor for TizenBrew.
- * Injected by TizenBrew into every page and frame at document start.
+ * Injected by TizenBrew into every page and frame as it is created (TizenTube-style).
  * Target: Samsung Tizen 6.0 (Chromium 76). Keep syntax at ES2018:
  * no optional chaining, no nullish coalescing, no class fields.
  */

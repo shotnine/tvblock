@@ -90,6 +90,18 @@ function hostsDomains(text) {
   fs.writeFileSync(path.join(root, 'dist', 'domains.txt'), list.join('\n') + '\n');
   fs.writeFileSync(path.join(root, 'docs', 'tvblock.js'), src);
 
+  // Launcher .wgt (unsigned; installers such as Apps2Samsung sign it for the TV).
+  const { execFileSync } = require('child_process');
+  const stage = path.join(root, '.build', 'launcher');
+  fs.rmSync(path.join(root, '.build'), { recursive: true, force: true });
+  fs.mkdirSync(stage, { recursive: true });
+  for (const f of ['index.html', 'icon.png']) fs.copyFileSync(path.join(root, 'launcher', f), path.join(stage, f));
+  const configXml = fs.readFileSync(path.join(root, 'launcher', 'config.xml'), 'utf8').replace('__VERSION__', pkg.version);
+  fs.writeFileSync(path.join(stage, 'config.xml'), configXml);
+  const wgt = path.join(root, '.build', 'TVBlock.wgt');
+  execFileSync('zip', ['-q', '-X', '-r', wgt, 'config.xml', 'index.html', 'icon.png'], { cwd: stage });
+  console.log(`launcher: ${path.relative(root, wgt)} (${(fs.statSync(wgt).size / 1024).toFixed(1)} KB)`);
+
   console.log(`v${pkg.version}: ${list.length} domains (${(list.join('\n').length / 1024).toFixed(0)} KB), ` +
     `${core.length} built in, script ${(src.length / 1024).toFixed(1)} KB`);
   console.log(`home: ${HOME}\nlist: ${LIST_URL}`);
