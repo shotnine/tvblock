@@ -41,15 +41,15 @@ function check(name, ok, detail) {
   if (!ok) failures++;
 }
 
-async function key(page, code, frame) {
+async function key(page, code, frame, types = ['keydown', 'keyup']) {
   const target = frame || page;
-  await target.evaluate((c) => {
-    for (const type of ['keydown', 'keyup']) {
+  await target.evaluate(([c, types]) => {
+    for (const type of types) {
       const e = new KeyboardEvent(type, { bubbles: true, cancelable: true });
       Object.defineProperty(e, 'keyCode', { get: () => c });
       (document.activeElement || document.body).dispatchEvent(e);
     }
-  }, code);
+  }, [code, types]);
   await page.waitForTimeout(120);
 }
 async function cursorTo(page, x, y) {
@@ -130,6 +130,35 @@ async function cursorTo(page, x, y) {
   check('Green hides cursor', await page.evaluate(() => document.getElementById('tvb-cursor').className === 'off'));
   await key(page, 404);
 
+  // Remotes without color buttons: hold OK for the menu, Back closes it.
+  await key(page, 13, null, ['keydown']);
+  await page.waitForTimeout(800);
+  check('holding OK opens the menu', !!(await page.$('#tvb-menu')));
+  await key(page, 13, null, ['keyup']);
+  check('releasing OK after hold does not click', !!(await page.$('#tvb-menu')));
+  await key(page, 10009);
+  check('Back closes the menu', !(await page.$('#tvb-menu')));
+
+  // Hold OK while focus is inside the player iframe.
+  await player.evaluate(() => document.body.focus());
+  await key(page, 13, player, ['keydown']);
+  await page.waitForTimeout(800);
+  await key(page, 13, player, ['keyup']);
+  check('holding OK inside iframe opens the menu', !!(await page.$('#tvb-menu')));
+  await key(page, 10009);
+
+  // Cursor off: a short OK press becomes Enter on the focused element.
+  await page.evaluate(() => {
+    const b = document.getElementById('play'); b.tabIndex = 0; b.focus();
+    b.addEventListener('keydown', (e) => { if (e.keyCode === 13) window.enterSeen = true; });
+  });
+  const playedBefore = await page.evaluate(() => window.played);
+  await key(page, 404);  // cursor off
+  await key(page, 13);
+  check('cursor off: OK sends Enter to the page', await page.evaluate(() => window.enterSeen === true));
+  check('cursor off: OK activates the focused button', (await page.evaluate(() => window.played)) === playedBefore + 1);
+  await key(page, 404);  // cursor back on
+
   // Menu typing: open, type an address, Enter.
   await key(page, 403);
   await page.evaluate(() => { const i = document.querySelector('#tvb-menu input'); i.focus(); i.value = 'site.test/watch/9'; });
@@ -146,6 +175,10 @@ async function cursorTo(page, x, y) {
   await key(page, 13);
   await page.waitForURL('https://site.test/watch/2').catch(() => {});
   check('same-site new-tab link opens in place', page.url() === 'https://site.test/watch/2' && popups.length === 0, [page.url(), popups]);
+
+  await key(page, 10009);
+  await page.waitForURL('https://site.test/').catch(() => {});
+  check('Back key goes to the previous page', page.url() === 'https://site.test/', page.url());
 
   await browser.close();
   console.log(failures ? `\n${failures} failed` : '\nall passed');

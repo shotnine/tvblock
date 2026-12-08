@@ -1,7 +1,7 @@
 {
   "name": "tvblock",
   "appName": "TVBlock",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Ad and popup blocker with a remote-control cursor for browsing and streaming on Samsung TVs.",
   "packageType": "mods",
   "websiteURL": "https://shotnine.github.io/tvblock/",

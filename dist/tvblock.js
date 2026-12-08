@@ -7,10 +7,10 @@
 (function () {
   'use strict';
   if (window.__tvb) return;
-  window.__tvb = { version: "1.0.0" };
+  window.__tvb = { version: "1.0.1" };
 
   var HOME = "https://shotnine.github.io/tvblock/";
-  var LIST_URL = "https://cdn.jsdelivr.net/gh/shotnine/tvblock@v1.0.0/dist/domains.txt";
+  var LIST_URL = "https://cdn.jsdelivr.net/gh/shotnine/tvblock@v1.0.1/dist/domains.txt";
   var CORE = "doubleclick.net googlesyndication.com googleadservices.com popads.net popcash.net propellerads.com adsterra.com exoclick.com exosrv.com juicyads.com trafficjunky.net adcash.com hilltopads.net clickadu.com mgid.com taboola.com outbrain.com revcontent.com a-ads.com bidvertiser.com monetag.com adnxs.com criteo.com pubmatic.com rubiconproject.com amazon-adsystem.com adsrvr.org openx.net zedo.com tsyndicate.com highperformanceformat.com profitablecpmgate.com onclickads.net adskeeper.com adspyglass.com galaksion.com ad-maven.com richads.com evadav.com dtscout.com";
 
   var isTop = window === window.top;
@@ -537,7 +537,9 @@
     var fromParent = e.source === window.parent && !isTop;
     switch (d.tvb) {
       case 'key':
-        if (isTop && isDescendant(e.source)) handleKey(d.code, d.repeat, true);
+        if (isTop && isDescendant(e.source)) {
+          if (d.up) enterUp(e.source); else handleKey(d.code, d.repeat, e.source);
+        }
         break;
       case 'blocked':
         if (isTop && isDescendant(e.source)) noteBlocked(d.what);
@@ -593,20 +595,44 @@
   var ARROWS = {};
   ARROWS[KEY.LEFT] = 1; ARROWS[KEY.UP] = 1; ARROWS[KEY.RIGHT] = 1; ARROWS[KEY.DOWN] = 1;
 
+  // A plain Enter press handed back to the page (cursor off, short OK press).
+  // Marked so our own listeners ignore it.
+  function synthEnter() {
+    var el = document.activeElement || document.body;
+    var go = true;
+    ['keydown', 'keypress', 'keyup'].forEach(function (type) {
+      var ev = new KeyboardEvent(type, { bubbles: true, cancelable: true, key: 'Enter', code: 'Enter' });
+      Object.defineProperty(ev, 'keyCode', { get: function () { return 13; } });
+      Object.defineProperty(ev, 'which', { get: function () { return 13; } });
+      ev.__tvbSynth = true;
+      if (!origDispatch.call(el, ev) && type === 'keydown') go = false;
+    });
+    if (go && el !== document.body && /^(A|BUTTON|SUMMARY)$/.test(el.tagName)) el.click();
+  }
+  window.addEventListener('message', function (e) {
+    if (e.data && e.data.tvb === 'enter' && e.source === window.top) synthEnter();
+  });
+
   if (!isTop) {
     // Keys pressed while an iframe has focus go up to the top page, which owns the cursor.
     var swallowUp = {};
     window.addEventListener('keydown', function (e) {
+      if (e.__tvbSynth) return;
       var k = e.keyCode;
       var editing = isEditable(document.activeElement);
-      var send = ALWAYS[k] || (cursorOn && ((ARROWS[k] && !editing) || (k === KEY.ENTER && !editing)));
+      var send = ALWAYS[k] || (!editing && (k === KEY.ENTER || k === KEY.BACK || (cursorOn && ARROWS[k])));
       if (!send) return;
       e.preventDefault(); e.stopImmediatePropagation();
       swallowUp[k] = 1;
       try { window.top.postMessage({ tvb: 'key', code: k, repeat: e.repeat }, '*'); } catch (x) {}
     }, true);
     window.addEventListener('keyup', function (e) {
-      if (swallowUp[e.keyCode]) { delete swallowUp[e.keyCode]; e.preventDefault(); e.stopImmediatePropagation(); }
+      if (e.__tvbSynth || !swallowUp[e.keyCode]) return;
+      delete swallowUp[e.keyCode];
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.keyCode === KEY.ENTER) {
+        try { window.top.postMessage({ tvb: 'key', code: KEY.ENTER, up: true }, '*'); } catch (x) {}
+      }
     }, true);
     try { window.top.postMessage({ tvb: 'hello' }, '*'); } catch (e) {}
     return;
@@ -735,13 +761,18 @@
         location.reload();
       });
     }
-    btn('Cursor: ' + (cursorOn ? 'ON' : 'OFF'), function () { closeMenu(); setCursor(!cursorOn); });
+    if (!onHome) {
+      btn(theaterActive || theaterEl ? 'Exit full screen' : 'Full-screen video', function () {
+        closeMenu(); toggleTheater();
+      });
+      btn('Cursor: ' + (cursorOn ? 'ON' : 'OFF'), function () { closeMenu(); setCursor(!cursorOn); });
+    }
     btn('Close', closeMenu);
 
     var hint = document.createElement('div');
     hint.className = 'tvb-hint';
-    hint.textContent = 'Red: menu · Green: cursor on/off · Yellow: back · Blue: full-screen video · ' +
-      'CH +/−: scroll · Blocked on this page: ' + blockedCount;
+    hint.textContent = 'Hold OK: this menu · Back: back / exit full screen · CH ▲▼: scroll · ' +
+      'Play/Pause: video · Blocked on this page: ' + blockedCount;
     menuEl.appendChild(hint);
 
     document.body.appendChild(menuEl);
@@ -751,6 +782,7 @@
   function menuKey(code) {
     var active = document.activeElement;
     var inInput = active === menuItems[0];
+    if (code === KEY.BACK && inInput) { active.blur(); focusMenu(1); return true; }
     if (code === KEY.RED || code === KEY.BACK) { closeMenu(); return true; }
     if (code === KEY.ENTER) {
       if (inInput) goTo(menuItems[0].value);
@@ -777,11 +809,50 @@
     setTimeout(function () { if (!theaterActive) toast('No video found on this page'); }, 600);
   }
 
-  // Returns true when the key was used.
+  // OK is click on a short press and the menu on a long one, so it acts on release.
+  var LONG_PRESS_MS = 650;
+  var enter = { timer: 0, long: false, src: null };
+  function enterDown(src) {
+    if (enter.timer || enter.long) return;  // auto-repeat while held
+    enter.src = src;
+    enter.timer = setTimeout(function () {
+      enter.timer = 0;
+      enter.long = true;
+      openMenu();
+    }, LONG_PRESS_MS);
+  }
+  function enterUp(src) {
+    if (enter.long) { enter.long = false; return true; }
+    if (!enter.timer) return false;
+    clearTimeout(enter.timer);
+    enter.timer = 0;
+    src = src || enter.src;
+    if (cursorOn) clickAt(cur.x + 1, cur.y + 1);
+    else if (src && src !== window) { try { src.postMessage({ tvb: 'enter' }, '*'); } catch (e) {} }
+    else synthEnter();
+    return true;
+  }
+
+  // Returns true when the key was used. fromFrame is the sending frame's window, if any.
   function handleKey(code, repeat, fromFrame) {
-    if (menuEl) return menuKey(code);
+    if (menuEl) {
+      if (code === KEY.ENTER && (enter.long || enter.timer)) return true;  // still held from opening
+      return menuKey(code);
+    }
     // The start page drives its own keys; only the Red menu is shared.
     if (onHome && code !== KEY.RED) return false;
+    var editing = !fromFrame && isEditable(document.activeElement);
+    if (code === KEY.ENTER) {
+      if (editing) return false;
+      enterDown(fromFrame || window);
+      return true;
+    }
+    if (code === KEY.BACK) {
+      if (editing) { document.activeElement.blur(); return true; }
+      if (theaterActive || theaterEl) { toggleTheater(); return true; }
+      history.back();
+      return true;
+    }
     switch (code) {
       case KEY.RED: openMenu(); return true;
       case KEY.GREEN: setCursor(!cursorOn); return true;
@@ -798,17 +869,8 @@
     }
     if (onHome || !cursorOn) return false;
     if (ARROWS[code]) {
-      if (!fromFrame && isEditable(document.activeElement) && (code === KEY.LEFT || code === KEY.RIGHT)) return false;
+      if (editing && (code === KEY.LEFT || code === KEY.RIGHT)) return false;
       moveCursor(code, repeat);
-      return true;
-    }
-    if (code === KEY.ENTER) {
-      if (!fromFrame && isEditable(document.activeElement)) return false;
-      clickAt(cur.x + 1, cur.y + 1);
-      return true;
-    }
-    if (code === KEY.BACK && isEditable(document.activeElement)) {
-      document.activeElement.blur();
       return true;
     }
     return false;
@@ -820,14 +882,19 @@
 
   var swallowed = {};
   window.addEventListener('keydown', function (e) {
-    if (handleKey(e.keyCode, e.repeat, false)) {
+    if (e.__tvbSynth) return;
+    if (handleKey(e.keyCode, e.repeat, null)) {
       swallowed[e.keyCode] = 1;
       e.preventDefault();
       e.stopImmediatePropagation();
     }
   }, true);
   window.addEventListener('keyup', function (e) {
-    if (swallowed[e.keyCode]) { delete swallowed[e.keyCode]; e.preventDefault(); e.stopImmediatePropagation(); }
+    if (e.__tvbSynth || !swallowed[e.keyCode]) return;
+    delete swallowed[e.keyCode];
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.keyCode === KEY.ENTER) enterUp(window);
   }, true);
 
   onRoot(function () { addStyle(UI_CSS, 'tvb-ui'); });
@@ -845,8 +912,8 @@
     var shown = +(lsGet('tvb-hints') || 0);
     if (shown < 3) {
       lsSet('tvb-hints', String(shown + 1));
-      toast('Red: menu · Green: cursor · Yellow: back · Blue: full-screen video', 4000);
+      toast('Hold OK for the menu · Back goes back · CH ▲▼ scrolls', 4000);
     }
-    if (disabled) toast('Ad blocking is off for this site (Red menu to turn on)', 3000);
+    if (disabled) toast('Ad blocking is off for this site (hold OK, then turn it on)', 3000);
   });
 })();

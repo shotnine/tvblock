@@ -18,17 +18,22 @@ In TizenBrew: **Module Manager → Add GitHub module →** `shotnine/tvblock`, t
 
 ## Remote
 
+Made for the Samsung Smart Remote (no color buttons needed):
+
 | Key | Action |
 |---|---|
-| Arrows / OK | Move cursor / click |
-| 🔴 Red | Menu: address bar, back/forward, reload, home, bookmark, per-site blocking toggle |
-| 🟢 Green | Cursor on/off (off sends arrows to the page, e.g. player seeking) |
-| 🟡 Yellow | Back |
-| 🔵 Blue | Full-screen the video (also works for videos in frames) |
-| CH + / − | Scroll page |
+| Arrows | Move the cursor (speeds up while held); push against an edge to scroll |
+| OK | Click under the cursor. With the cursor off, sends Enter to the page |
+| **Hold OK** | Menu: address bar, back/forward, reload, home, bookmark, full-screen video, cursor on/off, per-site blocking toggle |
+| Back | Exit full screen, close the menu, or go back a page |
+| CH ▲ / ▼ | Scroll the page |
 | Play/Pause, FF, RW, Stop | Control the main video (FF/RW skip 10 s) |
 
-On the start page, arrows move between bookmarks and Blue deletes the selected one.
+Turning the cursor off (from the menu) sends arrows to the page, for players that seek with arrow keys.
+
+Remotes with color buttons get shortcuts: 🔴 menu, 🟢 cursor on/off, 🟡 back, 🔵 full-screen video.
+
+On the start page, arrows move between bookmarks, OK opens one, and holding OK deletes it.
 
 ## Build
 

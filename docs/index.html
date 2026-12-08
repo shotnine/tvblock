@@ -34,11 +34,9 @@
   <input id="addr" class="focusable" type="text" placeholder="Address or search" autocomplete="off">
   <div id="grid"></div>
   <div class="keys">
-    <i style="background:#e33"></i>Menu
-    <i style="background:#3c3"></i>Cursor on/off
-    <i style="background:#ec3"></i>Back
-    <i style="background:#38f"></i>Full-screen video
-    &nbsp;&middot;&nbsp; CH +/&minus; scrolls &nbsp;&middot;&nbsp; On a bookmark: Blue deletes it
+    On a site: <b>hold OK</b> for the menu (address bar, bookmark, full-screen video, cursor on/off)
+    &middot; <b>Back</b> goes back &middot; <b>CH &#9650;&#9660;</b> scrolls &middot; <b>Play/Pause</b> controls the video<br>
+    Here: <b>hold OK</b> on a bookmark to delete it
   </div>
 </main>
 <script>
@@ -119,30 +117,40 @@
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
   }
 
+  function removeFocused() {
+    var i = document.activeElement.getAttribute('data-i');
+    if (i === null || !confirm('Delete this bookmark?')) return;
+    var list = load();
+    list.splice(+i, 1);
+    save(list);
+    render();
+    var tiles = grid.querySelectorAll('.tile');
+    (tiles[Math.min(+i, tiles.length - 1)] || addr).focus();
+  }
+
+  // OK on a tile: short press opens it, holding it deletes it.
+  var holdTimer = 0, held = false;
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
     var typing = document.activeElement === addr;
     if (typing && (k === KEY.LEFT || k === KEY.RIGHT)) return;
     if (k === KEY.ENTER) {
-      if (typing) go(addr.value);
-      else if (document.activeElement.click) document.activeElement.click();
       e.preventDefault();
+      if (typing) { go(addr.value); return; }
+      if (holdTimer || held) return;
+      holdTimer = setTimeout(function () { holdTimer = 0; held = true; removeFocused(); }, 650);
       return;
     }
-    if (k === KEY.BLUE) {
-      var i = document.activeElement.getAttribute('data-i');
-      if (i !== null && confirm('Delete this bookmark?')) {
-        var list = load();
-        list.splice(+i, 1);
-        save(list);
-        render();
-        var tiles = grid.querySelectorAll('.tile');
-        (tiles[Math.min(+i, tiles.length - 1)] || addr).focus();
-      }
-      e.preventDefault();
-      return;
-    }
+    if (k === KEY.BLUE) { removeFocused(); e.preventDefault(); return; }
     if (k >= 37 && k <= 40) { move(k); e.preventDefault(); }
+  });
+  document.addEventListener('keyup', function (e) {
+    if (e.keyCode !== KEY.ENTER) return;
+    if (held) { held = false; return; }
+    if (!holdTimer) return;
+    clearTimeout(holdTimer);
+    holdTimer = 0;
+    if (document.activeElement.click) document.activeElement.click();
   });
 
   render();
