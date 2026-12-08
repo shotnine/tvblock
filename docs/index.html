@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>TVBlock</title>
+<script src="tvblock.js"></script>
+<style>
+  html, body { margin: 0; background: #101018; color: #eee; font: 26px/1.35 sans-serif; }
+  main { padding: 60px 90px; }
+  h1 { font-size: 46px; margin: 0 0 6px; }
+  .sub { color: #8a8aa0; margin: 0 0 34px; font-size: 22px; }
+  .focusable { outline: none; border: 4px solid #33334a; border-radius: 14px; }
+  .focusable:focus { border-color: #7aa2ff; background: #2b3460; }
+  #addr { width: 100%; box-sizing: border-box; padding: 16px 22px; font: 30px sans-serif;
+          background: #191926; color: #fff; margin-bottom: 36px; }
+  #grid { display: flex; flex-wrap: wrap; margin: 0 -12px; }
+  .tile { width: 320px; height: 150px; margin: 12px; padding: 18px; box-sizing: border-box;
+          background: #1d1d2c; color: #eee; text-align: left; font: inherit; display: flex;
+          flex-direction: column; justify-content: space-between; overflow: hidden; }
+  .tile b { font-size: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile span { color: #8a8aa0; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { color: #8a8aa0; padding: 20px 12px; }
+  .keys { margin-top: 44px; color: #9a9ab0; font-size: 22px; }
+  .keys i { display: inline-block; width: 18px; height: 18px; border-radius: 50%; margin: 0 8px 0 26px;
+            vertical-align: -2px; }
+  .keys i:first-child { margin-left: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>TVBlock</h1>
+  <p class="sub">Ad-blocking browser for TizenBrew. Pick a bookmark or type an address.</p>
+  <input id="addr" class="focusable" type="text" placeholder="Address or search" autocomplete="off">
+  <div id="grid"></div>
+  <div class="keys">
+    <i style="background:#e33"></i>Menu
+    <i style="background:#3c3"></i>Cursor on/off
+    <i style="background:#ec3"></i>Back
+    <i style="background:#38f"></i>Full-screen video
+    &nbsp;&middot;&nbsp; CH +/&minus; scrolls &nbsp;&middot;&nbsp; On a bookmark: Blue deletes it
+  </div>
+</main>
+<script>
+(function () {
+  var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, BLUE: 406 };
+  var STORE = 'tvb-bookmarks';
+  var addr = document.getElementById('addr');
+  var grid = document.getElementById('grid');
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch (e) { return []; }
+  }
+  function save(list) { localStorage.setItem(STORE, JSON.stringify(list)); }
+
+  // Bookmarks arrive from the in-page menu as #add=<url>&t=<title>.
+  (function takeHash() {
+    var m = /^#add=([^&]*)(?:&t=(.*))?$/.exec(location.hash);
+    if (!m) return;
+    var url = decodeURIComponent(m[1]);
+    var title = m[2] ? decodeURIComponent(m[2]) : url;
+    var list = load().filter(function (b) { return b.u !== url; });
+    list.unshift({ u: url, t: title });
+    save(list);
+    history.replaceState(null, '', location.pathname);
+  })();
+
+  function hostOf(u) { try { return new URL(u).hostname; } catch (e) { return u; } }
+
+  function render() {
+    grid.innerHTML = '';
+    var list = load();
+    if (!list.length) {
+      var p = document.createElement('div');
+      p.className = 'empty';
+      p.textContent = 'No bookmarks yet. Open a site, press Red, then choose ★ Bookmark.';
+      grid.appendChild(p);
+    }
+    list.forEach(function (b, i) {
+      var t = document.createElement('button');
+      t.className = 'tile focusable';
+      t.innerHTML = '<b></b><span></span>';
+      t.firstChild.textContent = b.t;
+      t.lastChild.textContent = hostOf(b.u);
+      t.onclick = function () { location.href = b.u; };
+      t.setAttribute('data-i', i);
+      grid.appendChild(t);
+    });
+  }
+
+  function go(text) {
+    text = text.trim();
+    if (!text) return;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) location.href = text;
+    else if (/^[^\s]+\.[^\s]{2,}$/.test(text)) location.href = 'https://' + text;
+    else location.href = 'https://duckduckgo.com/?q=' + encodeURIComponent(text);
+  }
+
+  // Spatial D-pad navigation: nearest focusable in the pressed direction.
+  function move(code) {
+    var items = Array.prototype.slice.call(document.querySelectorAll('.focusable'));
+    var cur = document.activeElement;
+    if (items.indexOf(cur) < 0) { items[0].focus(); return; }
+    var a = cur.getBoundingClientRect();
+    var ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    var best = null, bestD = Infinity;
+    items.forEach(function (el) {
+      if (el === cur) return;
+      var r = el.getBoundingClientRect();
+      var x = r.left + r.width / 2, y = r.top + r.height / 2;
+      var dx = x - ax, dy = y - ay;
+      var ok = code === KEY.LEFT ? dx < -5 && Math.abs(dy) < a.height :
+               code === KEY.RIGHT ? dx > 5 && Math.abs(dy) < a.height :
+               code === KEY.UP ? dy < -5 : dy > 5;
+      if (!ok) return;
+      var d = code === KEY.UP || code === KEY.DOWN ? Math.abs(dy) * 1000 + Math.abs(dx) : Math.abs(dx);
+      if (d < bestD) { bestD = d; best = el; }
+    });
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode;
+    var typing = document.activeElement === addr;
+    if (typing && (k === KEY.LEFT || k === KEY.RIGHT)) return;
+    if (k === KEY.ENTER) {
+      if (typing) go(addr.value);
+      else if (document.activeElement.click) document.activeElement.click();
+      e.preventDefault();
+      return;
+    }
+    if (k === KEY.BLUE) {
+      var i = document.activeElement.getAttribute('data-i');
+      if (i !== null && confirm('Delete this bookmark?')) {
+        var list = load();
+        list.splice(+i, 1);
+        save(list);
+        render();
+        var tiles = grid.querySelectorAll('.tile');
+        (tiles[Math.min(+i, tiles.length - 1)] || addr).focus();
+      }
+      e.preventDefault();
+      return;
+    }
+    if (k >= 37 && k <= 40) { move(k); e.preventDefault(); }
+  });
+
+  render();
+  (grid.querySelector('.tile') || addr).focus();
+})();
+</script>
+</body>
+</html>

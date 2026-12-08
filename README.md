@@ -1,0 +1,42 @@
+# TVBlock
+
+An ad and popup blocker with a remote-control cursor, for streaming and browsing on Samsung Tizen TVs through [TizenBrew](https://github.com/reisxd/TizenBrew).
+
+TizenBrew injects `dist/tvblock.js` into every page and every frame at document start. It:
+
+- **Blocks popups and popunders.** `window.open` to another site returns a dummy window. New-tab links to other sites are blocked if they are invisible or cover the page, and otherwise open in the same tab.
+- **Removes click-jacking overlays,** the invisible layers over video players that turn your first click into an ad.
+- **Blocks ad network scripts, frames and requests** from about 5,700 domains: EasyList's popup ad servers plus Peter Lowe's ad server list.
+- **Hides common ad slots** with CSS.
+- **Adds a remote-control mouse cursor** that clicks into cross-site player frames.
+
+It is not uBlock Origin. A TV page script can't stop requests the way a browser extension can, so for fuller coverage also set the TV's DNS to an ad-blocking resolver such as AdGuard DNS or NextDNS.
+
+## Install
+
+In TizenBrew: **Module Manager → Add GitHub module →** `shotnine/tvblock`, then launch **TVBlock**.
+
+## Remote
+
+| Key | Action |
+|---|---|
+| Arrows / OK | Move cursor / click |
+| 🔴 Red | Menu: address bar, back/forward, reload, home, bookmark, per-site blocking toggle |
+| 🟢 Green | Cursor on/off (off sends arrows to the page, e.g. player seeking) |
+| 🟡 Yellow | Back |
+| 🔵 Blue | Full-screen the video (also works for videos in frames) |
+| CH + / − | Scroll page |
+| Play/Pause, FF, RW, Stop | Control the main video (FF/RW skip 10 s) |
+
+On the start page, arrows move between bookmarks and Blue deletes the selected one.
+
+## Build
+
+```
+node scripts/build.js          # downloads lists, writes dist/ and docs/tvblock.js
+NODE_PATH=<dir with playwright>/node_modules node test/run.js
+```
+
+The start page lives in `docs/` (GitHub Pages). The full domain list is loaded from jsDelivr at the tag matching `package.json`'s version, so tag each release `v<version>`.
+
+Engine target is Chromium 76 (2021 TVs, Tizen 6.0). The build rejects `?.` and `??`.

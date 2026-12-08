@@ -1,0 +1,32 @@
+{
+  "name": "tvblock",
+  "appName": "TVBlock",
+  "version": "1.0.0",
+  "description": "Ad and popup blocker with a remote-control cursor for browsing and streaming on Samsung TVs.",
+  "packageType": "mods",
+  "websiteURL": "https://shotnine.github.io/tvblock/",
+  "main": "dist/tvblock.js",
+  "evaluateScriptOnDocumentStart": true,
+  "keys": [
+    "ColorF0Red",
+    "ColorF1Green",
+    "ColorF2Yellow",
+    "ColorF3Blue",
+    "MediaPlayPause",
+    "MediaPlay",
+    "MediaPause",
+    "MediaStop",
+    "MediaFastForward",
+    "MediaRewind",
+    "ChannelUp",
+    "ChannelDown"
+  ],
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node test/run.js"
+  },
+  "repository": {
+    "url": "https://github.com/shotnine/tvblock"
+  },
+  "license": "MIT"
+}
