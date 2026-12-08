@@ -7,10 +7,10 @@
 (function () {
   'use strict';
   if (window.__tvb) return;
-  window.__tvb = { version: "1.0.2" };
+  window.__tvb = { version: "1.0.3" };
 
   var HOME = "https://shotnine.github.io/tvblock/";
-  var LIST_URL = "https://cdn.jsdelivr.net/gh/shotnine/tvblock@v1.0.2/dist/domains.txt";
+  var LIST_URL = "https://cdn.jsdelivr.net/gh/shotnine/tvblock@v1.0.3/dist/domains.txt";
   var CORE = "doubleclick.net googlesyndication.com googleadservices.com popads.net popcash.net propellerads.com adsterra.com exoclick.com exosrv.com juicyads.com trafficjunky.net adcash.com hilltopads.net clickadu.com mgid.com taboola.com outbrain.com revcontent.com a-ads.com bidvertiser.com monetag.com adnxs.com criteo.com pubmatic.com rubiconproject.com amazon-adsystem.com adsrvr.org openx.net zedo.com tsyndicate.com highperformanceformat.com profitablecpmgate.com onclickads.net adskeeper.com adspyglass.com galaksion.com ad-maven.com richads.com evadav.com dtscout.com";
 
   var isTop = window === window.top;
@@ -587,7 +587,8 @@
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009,
     RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406,
     PLAYPAUSE: 10252, PLAY: 415, PAUSE: 19, STOP: 413, FF: 417, RW: 412,
-    CHUP: 427, CHDOWN: 428
+    CHUP: 427, CHDOWN: 428,
+    DONE: 65376, CANCEL: 65385  // Samsung on-screen keyboard
   };
   var ALWAYS = {};
   [KEY.RED, KEY.GREEN, KEY.YELLOW, KEY.BLUE, KEY.PLAYPAUSE, KEY.PLAY, KEY.PAUSE, KEY.STOP,
@@ -612,6 +613,19 @@
   window.addEventListener('message', function (e) {
     if (e.data && e.data.tvb === 'enter' && e.source === window.top) synthEnter();
   });
+
+  // The TV keyboard's Done key is not Enter, so site search boxes never see a submit.
+  window.addEventListener('keydown', function (e) {
+    if (e.keyCode !== KEY.DONE && e.keyCode !== KEY.CANCEL) return;
+    var el = document.activeElement;
+    if (!isEditable(el) || (el.closest && el.closest('#tvb-menu'))) return;
+    if (e.keyCode === KEY.CANCEL) { el.blur(); return; }
+    synthEnter();
+    var form = el.form;
+    if (form) {
+      try { if (form.requestSubmit) form.requestSubmit(); else form.submit(); } catch (x) {}
+    }
+  }, true);
 
   if (!isTop) {
     // Keys pressed while an iframe has focus go up to the top page, which owns the cursor.
@@ -734,6 +748,9 @@
     input.value = onHome ? '' : location.href;
     input.placeholder = 'Address or search';
     input.setAttribute('autocomplete', 'off');
+    // Read-only until OK is pressed, so moving onto it doesn't pop up the TV keyboard.
+    input.readOnly = true;
+    input.addEventListener('blur', function () { input.readOnly = true; });
     menuEl.appendChild(input);
     menuItems = [input];
 
@@ -782,10 +799,19 @@
   function menuKey(code) {
     var active = document.activeElement;
     var inInput = active === menuItems[0];
-    if (code === KEY.BACK && inInput) { active.blur(); focusMenu(1); return true; }
-    if (code === KEY.RED || code === KEY.BACK) { closeMenu(); return true; }
+    if ((code === KEY.BACK || code === KEY.CANCEL) && inInput && !active.readOnly) {
+      active.blur(); active.focus(); return true;
+    }
+    if (code === KEY.RED || code === KEY.BACK || code === KEY.CANCEL) { closeMenu(); return true; }
+    if (code === KEY.DONE) { if (inInput) goTo(active.value); return true; }
     if (code === KEY.ENTER) {
-      if (inInput) goTo(menuItems[0].value);
+      if (inInput && active.readOnly) {
+        // Open the TV keyboard: editable again, then re-focus.
+        active.blur();  // the blur handler re-locks it, so unlock after
+        active.readOnly = false;
+        active.focus();
+        try { active.setSelectionRange(active.value.length, active.value.length); } catch (e) {}
+      } else if (inInput) goTo(active.value);
       else if (active && active.__tvbAction) active.__tvbAction();
       return true;
     }

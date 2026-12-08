@@ -31,7 +31,7 @@
 <main>
   <h1>TVBlock</h1>
   <p class="sub">Ad-blocking browser for TizenBrew. Pick a bookmark or type an address.</p>
-  <input id="addr" class="focusable" type="text" placeholder="Address or search" autocomplete="off">
+  <input id="addr" class="focusable" type="text" placeholder="Press OK to type an address or search" autocomplete="off" readonly>
   <div id="grid"></div>
   <div class="keys">
     On a site: <b>hold OK</b> for the menu (address bar, bookmark, full-screen video, cursor on/off)
@@ -41,9 +41,17 @@
 </main>
 <script>
 (function () {
-  var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, BLUE: 406 };
+  var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, BLUE: 406,
+              DONE: 65376, CANCEL: 65385 };  // DONE/CANCEL: Samsung on-screen keyboard
   var STORE = 'tvb-bookmarks';
   var addr = document.getElementById('addr');
+  // Read-only until OK is pressed, so landing on it doesn't pop up the TV keyboard.
+  addr.addEventListener('blur', function () { addr.readOnly = true; });
+  function openKeyboard() {
+    addr.blur();
+    addr.readOnly = false;
+    addr.focus();
+  }
   var grid = document.getElementById('grid');
 
   function load() {
@@ -68,12 +76,11 @@
   function render() {
     grid.innerHTML = '';
     var list = load();
-    if (!list.length) {
-      var p = document.createElement('div');
-      p.className = 'empty';
-      p.textContent = 'No bookmarks yet. Open a site, press Red, then choose ★ Bookmark.';
-      grid.appendChild(p);
-    }
+    var search = document.createElement('button');
+    search.className = 'tile focusable';
+    search.innerHTML = '<b>Search the web</b><span>DuckDuckGo</span>';
+    search.onclick = function () { location.href = 'https://duckduckgo.com/'; };
+    grid.appendChild(search);
     list.forEach(function (b, i) {
       var t = document.createElement('button');
       t.className = 'tile focusable';
@@ -134,9 +141,13 @@
     var k = e.keyCode;
     var typing = document.activeElement === addr;
     if (typing && (k === KEY.LEFT || k === KEY.RIGHT)) return;
+    if (typing && (k === KEY.DONE || (k === KEY.ENTER && !addr.readOnly))) {
+      e.preventDefault(); go(addr.value); return;
+    }
+    if (typing && k === KEY.CANCEL) { addr.blur(); addr.focus(); return; }
     if (k === KEY.ENTER) {
       e.preventDefault();
-      if (typing) { go(addr.value); return; }
+      if (typing) { openKeyboard(); return; }
       if (holdTimer || held) return;
       holdTimer = setTimeout(function () { holdTimer = 0; held = true; removeFocused(); }, 650);
       return;
@@ -154,6 +165,12 @@
   });
 
   render();
+  if (!load().length) {
+    var p = document.createElement('div');
+    p.className = 'empty';
+    p.textContent = 'No bookmarks yet. On any site, hold OK and choose \u2605 Bookmark to add it here.';
+    grid.parentNode.insertBefore(p, grid.nextSibling);
+  }
   (grid.querySelector('.tile') || addr).focus();
 })();
 </script>

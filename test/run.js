@@ -161,10 +161,26 @@ async function cursorTo(page, x, y) {
 
   // Menu typing: open, type an address, Enter.
   await key(page, 403);
-  await page.evaluate(() => { const i = document.querySelector('#tvb-menu input'); i.focus(); i.value = 'site.test/watch/9'; });
+  await page.evaluate(() => document.querySelector('#tvb-menu input').focus());
+  check('menu address field starts read-only (no keyboard pop-up)', await page.evaluate(() => document.querySelector('#tvb-menu input').readOnly));
   await key(page, 13);
+  check('OK on address field makes it editable', await page.evaluate(() => {
+    const i = document.querySelector('#tvb-menu input'); return !i.readOnly && document.activeElement === i;
+  }));
+  await page.evaluate(() => { document.querySelector('#tvb-menu input').value = 'site.test/watch/9'; });
+  await key(page, 65376);  // TV keyboard Done
   await page.waitForURL('https://site.test/watch/9');
   check('menu address bar navigates', page.url() === 'https://site.test/watch/9');
+
+  // TV keyboard Done in a site's own search box submits its form.
+  await page.route('https://site.test/search*', (r) => r.fulfill({ contentType: 'text/html', body: '<title>results</title>' }));
+  await page.evaluate(() => {
+    document.body.innerHTML = '<form action="/search"><input name="q" id="q"></form>';
+    const q = document.getElementById('q'); q.value = 'cats'; q.focus();
+  });
+  await key(page, 65376);
+  await page.waitForURL(/search\?q=cats/).catch(() => {});
+  check('Done key submits a site search form', page.url().includes('/search?q=cats'), page.url());
 
   // Same-site target=_blank link opens in this tab.
   await page.goto('https://site.test/');
